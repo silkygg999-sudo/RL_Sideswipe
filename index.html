@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rocket Lig 2D</title>
+<title>Lliga de cohets</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Russo+One&display=swap">
 <style>
 :root{--bg:#070a1f;--ink:#eef1ff;--mute:#8e98c8;--o:#ff7a1a;--o2:#ff5a14;--b:#2bb6ff;--line:rgba(140,170,255,.22);--disp:'Russo One','Chakra Petch',system-ui,sans-serif;box-sizing:border-box}
@@ -99,6 +99,25 @@ canvas{width:100%;height:auto;display:block}
 .board{margin-top:12px;display:flex;justify-content:center}
 .wl{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
 .chip{display:inline-flex;align-items:center;gap:7px;padding:3px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04)}
+.acc{width:100%;overflow:hidden;text-align:left;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
+.acc summary{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-weight:700;cursor:pointer;list-style:none}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary::after{content:"▾";color:var(--mute)}
+.acc[open] summary::after{content:"▴"}
+.acc[open] summary{border-bottom:1px solid var(--line)}
+.accb{display:flex;flex-direction:column;gap:10px;padding:12px 16px 16px}
+.accn{font-size:13px;line-height:1.45;color:#b9c3ee}
+.row2{display:flex;align-items:center;gap:10px}
+.row2 label{min-width:20px;font-weight:700;color:var(--mute)}
+.row2 select{flex:1;min-width:0;padding:9px 10px;font:600 14px inherit;font-family:inherit;color:#fff;border:1px solid var(--line);border-radius:9px;background:#12183f}
+.row2 select option{background:#12183f;color:#fff}
+.tutskip{position:absolute;z-index:3;bottom:12px;left:50%;transform:translateX(-50%);padding:7px 16px;font:700 13px inherit;font-family:inherit;color:#fff;cursor:pointer;border:1px solid var(--line);border-radius:999px;background:rgba(8,11,36,.8)}
+.tc{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-between;align-items:flex-end;padding:0 max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));pointer-events:none;transition:opacity .2s}
+.tc.off{opacity:0;visibility:hidden}
+.tc-l,.tc-r{display:flex;gap:14px;align-items:flex-end}
+.tc button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:clamp(56px,16vmin,84px);height:clamp(56px,16vmin,84px);color:#fff;font:700 clamp(13px,3.6vmin,18px) 'Chakra Petch',sans-serif;border:2px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(20,28,80,.45);opacity:.5}
+.tc button[data-k=b]{background:rgba(255,122,26,.35)}
+.tc button.on{opacity:.95;background:rgba(255,122,26,.6)}
 .foot{margin-top:10px;text-align:center;font-size:12px;letter-spacing:.03em;color:var(--mute)}
 </style>
 </head>
@@ -112,9 +131,14 @@ canvas{width:100%;height:auto;display:block}
       <div class="team r"><div class="tn"><span id="n1">Blau</span><span class="dot" style="background:#1e8bf0"></span></div><div class="bar"><div class="fill" id="b1"></div></div></div>
     </div>
     <div id="ov"></div>
+    <button class="tutskip" id="tutskip" style="display:none">Saltar entrenament (Esc)</button>
   </div>
   <div class="board"><div class="wl" id="wallst"></div></div>
   <div class="foot">Joc pensat per a teclat. Les barres de dalt són el turbo: es recarrega quan toques el terra.</div>
+</div>
+<div class="tc off" id="tc" role="group" aria-label="Controls tàctils">
+  <div class="tc-l"><button data-k="l" aria-label="Moure a l’esquerra">◀</button><button data-k="r" aria-label="Moure a la dreta">▶</button></div>
+  <div class="tc-r"><button data-k="b" aria-label="Turbo">Turbo</button><button data-k="j" aria-label="Salt">Salt</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -126,13 +150,13 @@ const keys={};
 addEventListener('keydown',e=>{keys[e.code]=1;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.code]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
-addEventListener('keydown',e=>{if(capKey(e))return;if(e.code=='KeyP'&&!e.repeat)togglePause();qcKey(e)});
+addEventListener('keydown',e=>{if(capKey(e))return;if(tut&&e.code=='Escape'){tutFinish(false);return}if(e.code=='KeyP'&&!e.repeat)togglePause();qcKey(e)});
 const wr=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const QCM=['Molt bona!','Quina parada!','Gràcies!','Ho sento!','Quin xut!','Bona jugada!','Passa-me-la!','Defensa!','Ho tinc!','Per poc!','Bona sort!','Bon partit!'];
 const KD=()=>[{l:'KeyA',r:'KeyD',j:'KeyW',b:'ShiftLeft',q:'KeyZ',c:['Digit1','Digit2','Digit3','Digit4']},{l:'ArrowLeft',r:'ArrowRight',j:'ArrowUp',b:'Space',q:'KeyM',c:['Digit7','Digit8','Digit9','Digit0']}];
 const kn=c=>({ShiftLeft:'Maj esq.',ShiftRight:'Maj dre.',Space:'Espai',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Minus:'-',Period:'.',Comma:',',Slash:'/',Enter:'Intro',ControlLeft:'Ctrl esq.',ControlRight:'Ctrl dre.'}[c]||c.replace(/^Key|^Digit/,'').replace(/^Numpad/,'Num '));
 const ctl=p=>{const K=cfg.keys[p];return kn(K.l)+' / '+kn(K.r)+' moure, '+kn(K.j)+' salt, '+kn(K.b)+' turbo, '+kn(K.q)+' xat ràpid ('+K.c.map(kn).join(' ')+')'};
-const cfg={dur:180,diff:1,glass:true,replay:true,qc:[0,1,2,3],keys:KD(),map:0,menuMap:0,side:2};
+const cfg={dur:180,diff:1,glass:true,replay:true,qc:[0,1,2,3],keys:KD(),map:0,menuMap:0,side:2,vol:70,mute:false,touch:0};
 let capture=null;
 const MAPS=[
   {n:'Estadi nocturn',k:'stadium',sky:['#0a0e2e','#232b63'],gr:['#2a3270','#232b63'],ln:'rgba(220,230,255,.55)'},
@@ -192,6 +216,9 @@ cfg.glass=!!cfg.glass;cfg.replay=!!cfg.replay;
 if(!Number.isInteger(cfg.map)||cfg.map<0||cfg.map>=MAPS.length)cfg.map=0;
 if(!Number.isInteger(cfg.menuMap)||cfg.menuMap<0||cfg.menuMap>=MAPS.length)cfg.menuMap=0;
 if(![0,1,2].includes(cfg.side))cfg.side=2;
+if(!Number.isInteger(cfg.vol)||cfg.vol<0||cfg.vol>100)cfg.vol=70;
+cfg.mute=!!cfg.mute;
+if(![0,1,2].includes(cfg.touch))cfg.touch=0;
 if(!Array.isArray(cfg.qc)||cfg.qc.length!=4||cfg.qc.some(v=>!Number.isInteger(v)||v<0||v>=QCM.length))cfg.qc=[0,1,2,3];
 {const d=KD();cfg.keys=[0,1].map(p=>{const s=(cfg.keys&&cfg.keys[p])||{},o=d[p];for(const f of['l','r','j','b','q'])if(typeof s[f]!='string'||!s[f])s[f]=o[f];if(!Array.isArray(s.c)||s.c.length!=4||s.c.some(x=>typeof x!='string'||!x))s.c=o.c;return s})}
 const saveCfg=()=>{try{localStorage.setItem('gt_cfg',JSON.stringify(cfg))}catch(e){}cloudSave()};
@@ -260,11 +287,11 @@ function hit(a,b,ma,mb,e){
 function stepCar(c,u,dt){
   const jp=u.j&&!c.jh;c.jh=u.j;
   if(jp){
-    if(c.g){c.vy=-520;c.jumps=1;c.g=false}
+    if(c.g){c.vy=-520;c.jumps=1;c.g=false;if(c.h===0){sndJump(1);if(tut)tut.ev.jump=1}}
     else if(c.jumps==1){
       c.jumps=2;
-      if(u.s){c.vx=u.s*560;c.vy=-200;c.flipT=.5;c.flipD=u.s;c.flipHit=false;if(c.h>=0)prog('e')}
-      else c.vy=-430;
+      if(u.s){c.vx=u.s*560;c.vy=-200;c.flipT=.5;c.flipD=u.s;c.flipHit=false;if(c.h>=0)prog('e');if(c.h===0){sndFlip();if(tut)tut.ev.dodge=1}}
+      else{c.vy=-430;if(c.h===0){sndJump(2);if(tut)tut.ev.dj=1}}
     }
   }
   c.boosting=!!u.b&&c.boost>0;
@@ -308,56 +335,92 @@ function stepCar(c,u,dt){
 /* ---------- controls i IA ---------- */
 function input(i,dt){
   const k=keys,c=cars[i];
-  if(c.h<0)return ai(c,dt);
+  if(c.h<0)return tut?{s:0,j:false,b:false}:ai(c,dt);
   if(net&&c.h>0){const g=netG(c.h);return g?netIn(g):ai(c,dt)}
   const K=cfg.keys[c.h];
-  return{s:(k[K.r]?1:0)-(k[K.l]?1:0),j:!!k[K.j],b:!!k[K.b]};
+  return{s:((k[K.r]||k.GP_R)?1:0)-((k[K.l]||k.GP_L)?1:0),j:!!(k[K.j]||k.GP_J),b:!!(k[K.b]||k.GP_B)};
+}
+/* ---------- IA: posicionament i predicció ----------
+   Per nivell: rt = temps de reacció (s), hz = horitzó de predicció (s), nz = error de predicció (px),
+   bt = [distància mínima, turbo mínim] per gastar turbo, ar = precisió aèria, jc = temps entre salts, sk = factor de velocitat */
+const AIP=[{rt:.34,hz:.55,nz:90,bt:[520,60],ar:.2,jc:.7,sk:.92},{rt:.18,hz:.9,nz:35,bt:[340,25],ar:.35,jc:.4,sk:1},{rt:.07,hz:1.4,nz:8,bt:[200,10],ar:.5,jc:.3,sk:1.06}];
+// Predicció balística simple de la pilota (gravetat, fregament, rebots) fins que toca terra o s'acaba l'horitzó
+function aiPred(h){
+  let x=ball.x,y=ball.y,vx=ball.vx,vy=ball.vy,t=0;const st=1/30;
+  while(t<h){
+    vy+=800*st;x+=vx*st;y+=vy*st;t+=st;
+    const k=Math.exp(-.15*st);vx*=k;vy*=k;
+    if(y>G-ball.r){y=G-ball.r;if(vy>0)vy*=-.8}
+    if(y<ball.r){y=ball.r;if(vy<0)vy*=-.8}
+    if(y<GT){if(x<ball.r){x=ball.r;vx*=-.85}if(x>W-ball.r){x=W-ball.r;vx*=-.85}}
+    if(y>G-ball.r*1.7&&t>.05)break;
+  }
+  return{x,y,t};
 }
 function ai(c,dt){
-  const b=ball,dir=c.team?-1:1,dx=(b.x-c.x)*dir;
-  let s=0,want=false,bo=false;
-  c.jt-=dt;c.sk=[.78,1,1.12][cfg.diff];
-  const mates=cars.filter(o=>o.team==c.team),near=mates.reduce((m,o)=>Math.abs(o.x-b.x)<Math.abs(m.x-b.x)?o:m,mates[0]);
-  if(near!==c&&c.g){
-    const ds=(b.x+(c.team?W:0))/2-c.x;
-    return{s:Math.abs(ds)>40?Math.sign(ds):0,j:false,b:false};
+  const P=AIP[cfg.diff],b=ball,dir=c.team?-1:1,own=c.team?W:0;
+  c.sk=P.sk;c.jt-=dt;
+  const A=c.ai||(c.ai={t:0,role:'atk',tx:b.x,ty:b.y});
+  A.t-=dt;
+  if(A.t<=0){
+    // decisió (amb el temps de reacció del nivell): on caurà la pilota i qui ataca
+    A.t=P.rt*(.8+Math.random()*.4);
+    const pr=aiPred(P.hz),nz=(Math.random()-.5)*2*P.nz;
+    A.tx=Math.max(30,Math.min(W-30,pr.x+nz));A.ty=pr.y;
+    // «cost» d'arribar a la pilota: distància + penalització si està davant d'ella o a l'aire
+    const cost=o=>Math.abs(o.x-A.tx)+((o.x-A.tx)*dir>0?240:0)+(o.g?0:80);
+    const mates=cars.filter(o=>o.team==c.team);
+    A.role=mates.reduce((m,o)=>cost(o)<cost(m)?o:m,mates[0])===c?'atk':'def';
   }
-  if(c.g){
-    if(dx>-5){
-      s=dir;
-      if(dx>[520,340,200][cfg.diff]&&c.boost>[60,25,10][cfg.diff])bo=true;
-      if(Math.abs(dx)<170&&b.y<c.y-10)want=true;
-      else if(Math.abs(dx)<70&&b.y<c.y-25)want=true;
+  let s=0,want=false,bo=false;
+  const behind=(c.x-A.tx)*dir<0;   // darrere la pilota (costat de la pròpia porteria)
+  if(A.role=='atk'){
+    if(c.g){
+      const aim=behind?A.tx-dir*(c.r+b.r*.6):A.tx-dir*170,dx=aim-c.x;
+      s=Math.abs(dx)>10?Math.sign(dx):dir;
+      if(behind&&Math.abs(A.tx-c.x)>P.bt[0]&&c.boost>P.bt[1])bo=true;
+      if(behind){
+        if(A.ty<c.y-25&&Math.abs(b.x-c.x)<175)want=true;
+        else if(Math.abs(b.x-c.x)<70&&b.y<c.y-25)want=true;
+      }else if(Math.abs(b.x-c.x)<130&&b.y>G-90)want=true;   // salta per sobre la pilota per tornar al darrere
     }else{
-      s=-dir;
-      if(Math.abs(dx)<150)want=true;
+      const td=Math.atan2(A.ty-c.y,A.tx-c.x),th=Math.atan2(Math.sin(c.a),c.f*Math.cos(c.a)),diff=wr(td-th);
+      s=Math.max(-1,Math.min(1,diff*3));
+      bo=Math.abs(diff)<P.ar&&c.boost>8&&Math.hypot(A.tx-c.x,A.ty-c.y)<520;
+      if(c.jumps==1&&Math.abs(b.x-c.x)<150&&b.y<c.y)want=true;
     }
   }else{
-    if(dx>-5||Math.abs(dx)<220){
-      const td=Math.atan2(b.y-c.y,b.x-c.x),th=Math.atan2(Math.sin(c.a),c.f*Math.cos(c.a));
-      const diff=wr(td-th);
-      s=Math.max(-1,Math.min(1,diff*3));
-      bo=Math.abs(diff)<[.2,.35,.5][cfg.diff]&&c.boost>8&&Math.hypot(b.x-c.x,b.y-c.y)<520;
-    }else{
-      s=Math.max(-1,Math.min(1,-c.a*c.f*3));
-    }
-    if(c.jumps==1&&Math.abs(dx)<150&&b.y<c.y)want=true;
+    // defensa: es col·loca entre la pilota prevista i la pròpia porteria
+    const gx=Math.max(70,Math.min(W-70,own+(A.tx-own)*.38)),dx=gx-c.x;
+    if(c.g){
+      s=Math.abs(dx)>28?Math.sign(dx):0;
+      if(Math.abs(dx)>420&&c.boost>P.bt[1]+20)bo=true;
+    }else s=Math.max(-1,Math.min(1,-c.a*c.f*3));
   }
   let j=false;
-  if(want&&c.jt<=0){j=true;c.jt=[.7,.4,.3][cfg.diff]}
+  if(want&&c.jt<=0){j=true;c.jt=P.jc}
   return{s,j,b:bo};
 }
 
 /* ---------- partícules ---------- */
 function emit(x,y,vx,vy,l,col,s){particles.push({x,y,vx,vy,l,L:l,col,s})}
-function boom(i,k){boomFx(k||0,i==0?C1:C2,i==0?-1:1,i==0?W:0,GT,GH,1,emit)}
+function boom(i,k){sndGoal();boomFx(k||0,i==0?C1:C2,i==0?-1:1,i==0?W:0,GT,GH,1,emit)}
 
 /* ---------- bucle de joc ---------- */
-function scored(i){shake=14;flash=1;rings.push({x:i==0?W:0,y:GT+GH/2,t0:performance.now(),c:i==0?C1:C2});score[i]++;state='goal';gt=2.4;lastScorer=i;boom(i,lastT!=null&&cars[lastT].team==i?cars[lastT].bm:0);msg='GOL!';msgT=2.4;if(lastT!=null&&ST[lastT].team==i){ST[lastT].g++;award(lastT,100,'GOL');if(cars[lastT].h>=0)prog('g')}}
+function scored(i){if(tut&&i==0&&lastT===0)tut.ev.goal=1;shake=14;flash=1;rings.push({x:i==0?W:0,y:GT+GH/2,t0:performance.now(),c:i==0?C1:C2});score[i]++;state='goal';gt=2.4;lastScorer=i;boom(i,lastT!=null&&cars[lastT].team==i?cars[lastT].bm:0);msg='GOL!';msgT=2.4;if(lastT!=null&&ST[lastT].team==i){ST[lastT].g++;award(lastT,100,'GOL');if(cars[lastT].h>=0)prog('g')}}
 function end(){
   state='over';
   const won=mode==1&&score[myTeam]>score[1-myTeam]&&!net;
   if(!net)prof.p.match=(prof.p.match||0)+1;
+  let welcome=false;
+  if(!net){
+    // primer partit d'un jugador nou: drop comú garantit (els jugadors amb progrés guardat no el reben)
+    if(prof.p.first===undefined){
+      const old=Object.keys(prof.p).some(k=>!['match','win','first','pl','tdone'].includes(k))||prof.p.win||prof.p.pl||prof.p.match>1||Object.keys(prof.cnt).length||prof.ud.length||nd();
+      prof.p.first=1;if(!old){addDrop(0);welcome=true}
+    }
+    prof.p.pl=(prof.p.pl||0)+1;
+  }
   if(prof.p.match>=4){prof.p.match-=4;addDrop(0)}
   if(won){
     prof.p.win=(prof.p.win||0)+1;
@@ -366,7 +429,7 @@ function end(){
   }
   saveProf();
   const [a,b]=score,wt=a>b?0:1,res=a==b?'Empat':(mode==1?(wt==myTeam?'Has guanyat!':'Ha guanyat '+teamName(wt)):'Guanya '+teamName(wt));
-  show(res,teamName(0)+' '+a+' – '+b+' '+teamName(1)+'<br>MVP: '+mvp()+'<br>Drops guanyats: '+gotTxt()+'<br>Proper drop comú: '+prof.p.match+'/4 partits. Proper drop rar: '+(prof.p.win||0)+'/3 victòries.',[['Torna a jugar',()=>net?startOnline():start(mode,size)],['Menú',()=>net?netLeave(true):menu()]]);
+  show(res,teamName(0)+' '+a+' – '+b+' '+teamName(1)+'<br>MVP: '+mvp()+'<br>Drops guanyats: '+gotTxt()+(welcome?'<br><b style="color:#ffd23f">Drop comú de benvinguda!</b>':'')+'<br>Proper drop comú: '+prof.p.match+'/4 partits. Proper drop rar: '+(prof.p.win||0)+'/3 victòries.',[['Torna a jugar',()=>net?startOnline():start(mode,size)],['Menú',()=>net?netLeave(true):menu()]]);
 }
 function step(dt){
   const play=state=='play';
@@ -385,7 +448,7 @@ function step(dt){
       const dx=ball.x-c.x,dy=ball.y-c.y,d=Math.hypot(dx,dy);
       if(d>0&&d<c.r+ball.r+4){ball.vx+=dx/d*380;ball.vy+=dy/d*380;c.flipHit=true}
     }
-    if(tch){const dv=Math.hypot(ball.vx-pv[2],ball.vy-pv[3]);if(dv>260){sparks(ball.x,ball.y,Math.min(14,dv/60|0));if(dv>650)shake=Math.max(shake,5)}}
+    if(tch){const dv=Math.hypot(ball.vx-pv[2],ball.vy-pv[3]);if(dv>120)sndHit(dv);if(dv>260){sparks(ball.x,ball.y,Math.min(14,dv/60|0));if(dv>650)shake=Math.max(shake,5)}}
     if(tch&&state=='play')touch(c,pv);
   });
   for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)hit(cars[i],cars[j],3,3,.4);
@@ -413,7 +476,7 @@ function step(dt){
     if(ball.x>W+ball.r)scored(0);else if(ball.x<-ball.r)scored(1);
   }else if(state=='goal'){
     gt-=dt;
-    if(gt<=0){if(cfg.replay&&!net&&rbuf.length>40){state='replay';rpi=0;particles=[];pops=[];msg=''}else afterGoal()}
+    if(gt<=0){if(cfg.replay&&!net&&!tut&&rbuf.length>40){state='replay';rpi=0;particles=[];pops=[];msg=''}else afterGoal()}
   }
 }
 function onTarget(x,y,vx,vy,gx,mv){
@@ -441,6 +504,7 @@ function touch(c,pv){
   }
 }
 function shatter(s){
+  sndGlass();
   const gx=s?W:0,d=s?-1:1,col=s?C2:C1,r=Math.random;
   for(let n=0;n<46;n++)emit(gx,GT+r()*GH,d*(40+r()*280),(r()-.5)*360,.7+r()*.6,r()<.5?col:'#dff6ff',3+r()*3);
 }
@@ -452,7 +516,7 @@ function wallsStep(dt){
     if(ball.y>GT&&dist<ball.r+1){
       const vn=s?ball.vx:-ball.vx;
       if(vn>=200){
-        w.b=true;shatter(s);if(lastT!=null&&cars[lastT].h>=0)prog('w');
+        w.b=true;shatter(s);if(lastT!=null&&cars[lastT].h>=0)prog('w');if(tut&&lastT===0)tut.ev.wall=1;
         ball.vx=(s?-1:1)*vn*.45;ball.x=s?W-ball.r-1:ball.r+1;
         pops.push({x:gx,y:GT-24,t:1.2,txt:'PARET TRENCADA',col:s?C2:C1});
       }else if(vn>60)w.f=.3;
@@ -475,7 +539,7 @@ function wallChips(){
 function mvp(){const m=ST.slice().sort((a,b)=>b.pts-a.pts)[0];return m.n+' amb '+m.pts+' punts'}
 function pauseMenu(note){
   renderStats();
-  show('Pausa',note||'',[['Continuar',resume],['Ajustaments',()=>settingsMenu('pause')],['Tornar a sala',()=>{paused=false;menu()}]]);
+  show('Pausa',note||'',[['Continuar',resume],['Configuració',()=>settingsMenu('pause')],['Tornar a sala',()=>{paused=false;menu()}]]);
   const o=$('ov'),h=o.querySelector('h1');
   h.style.fontSize='clamp(26px,4vw,40px)';h.after(TBL);
   if(!note)o.querySelector('p').remove();
@@ -588,12 +652,19 @@ async function netHost(){
 }
 function hostWait(){
   const gs=gpeers(),cap=net.sz==1?1:3;
-  show('Sala '+net.code,'Digues als teus amics que posin el codi <b>'+net.code+'</b> a «Unir-se a una sala».<br>Jugadors connectats: '+(1+Math.min(gs.length,cap))+' de '+(cap+1)+'. Els llocs buits els ocupa la IA.<br>Mapa: '+MAPS[cfg.map].n+', '+cfg.dur/60+' min. Les parets i la dificultat de la IA són les teves.',[
+  show('Sala '+net.code,'Digues als teus amics que posin el codi <b>'+net.code+'</b> a «Unir-se a una sala».<br>Jugadors connectats: '+(1+Math.min(gs.length,cap))+' de '+(cap+1)+'. Els llocs buits els ocupa la IA.',[
     ['Mode: '+(net.sz==1?'1 contra 1':'2 contra 2'),()=>{net.sz=3-net.sz;hostWait()}],
+    ['Durada: '+cfg.dur/60+' min',()=>{cfg.dur=DURS[(DURS.indexOf(cfg.dur)+1)%DURS.length];saveCfg();hostWait()}],
+    ['Dificultat de la IA: '+DIFFS[cfg.diff],()=>{cfg.diff=(cfg.diff+1)%3;saveCfg();hostWait()}],
+    ['Parets de vidre: '+(cfg.glass?'Sí':'No'),()=>{cfg.glass=!cfg.glass;saveCfg();hostWait()}],
+    ['Mapa: '+MAPS[cfg.map].n,()=>{cfg.map=(cfg.map+1)%MAPS.length;saveCfg();hostWait()}],
     ...(gs.length?[['Començar',startOnline]]:[]),
     ['Sortir',()=>netLeave(true)]
   ]);
-  $('ov').querySelector('button:last-of-type').className='sec';
+  const o=$('ov'),bs=[...o.querySelectorAll('button')],grid=document.createElement('div');
+  grid.className='grid';bs.slice(0,5).forEach(b=>grid.append(b));
+  o.querySelector('p').after(grid);
+  o.querySelector('.card>button:last-of-type').className='sec';
 }
 function startOnline(){
   const gs=gpeers();
@@ -715,9 +786,10 @@ function guestFrame(dt,t){
   particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;p.l-=dt});
   particles=particles.filter(p=>p.l>0);
   if(state=='over'){
-    if(!net.over){net.over=1;const[a,z]=score,mt=(cars.find(c=>c.h==0)||{team:1}).team,d=mt?z-a:a-z;show(d>0?'Has guanyat!':d<0?'Has perdut':'Empat',teamName(0)+' '+a+' – '+z+' '+teamName(1),[['Sortir',netLeave]])}
+    if(!net.over){net.over=1;prof.p.pl=(prof.p.pl||0)+1;saveProf();const[a,z]=score,mt=(cars.find(c=>c.h==0)||{team:1}).team,d=mt?z-a:a-z;show(d>0?'Has guanyat!':d<0?'Has perdut':'Empat',teamName(0)+' '+a+' – '+z+' '+teamName(1),[['Sortir',netLeave]])}
   }else net.over=0;
-  const K=cfg.keys[0],i=[(keys[K.r]?1:0)-(keys[K.l]?1:0),keys[K.j]?1:0,keys[K.b]?1:0],ik=i.join();
+  const K=cfg.keys[0],i=[((keys[K.r]||keys.GP_R)?1:0)-((keys[K.l]||keys.GP_L)?1:0),(keys[K.j]||keys.GP_J)?1:0,(keys[K.b]||keys.GP_B)?1:0],ik=i.join();
+  if(i[1]&&!net.pj&&state=='play')sndJump(1);net.pj=i[1];
   if(ik!==net.ik){net.ik=ik;net.room.presence({i}).catch(()=>{})}
 }
 function netPeers(){
@@ -1057,7 +1129,148 @@ async function frAct(a,id){
   }catch(e){msg(SBE(e))}
   await refreshSocial();
 }
-function afterGoal(){if(overtime)end();else kickoff()}
+/* ---------- so (Web Audio, tot generat per codi) ---------- */
+const AU={c:null};
+function auVol(){if(AU.m)AU.m.gain.setTargetAtTime(cfg.mute?0:Math.pow(cfg.vol/100,1.5)*.9,AU.c.currentTime,.03)}
+function unlockAudio(){
+  try{
+    if(!AU.c){
+      const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+      AU.c=new C();AU.m=AU.c.createGain();AU.m.connect(AU.c.destination);
+      const n=AU.c.sampleRate,b=AU.c.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;AU.nb=b;
+      AU.o=AU.c.createOscillator();AU.o.type='sawtooth';AU.of=AU.c.createBiquadFilter();AU.of.type='lowpass';AU.of.frequency.value=420;
+      AU.og=AU.c.createGain();AU.og.gain.value=0;AU.o.connect(AU.of);AU.of.connect(AU.og);AU.og.connect(AU.m);AU.o.start();
+      AU.ns=AU.c.createBufferSource();AU.ns.buffer=b;AU.ns.loop=true;AU.nf=AU.c.createBiquadFilter();AU.nf.type='bandpass';AU.nf.frequency.value=900;AU.nf.Q.value=.7;
+      AU.ng=AU.c.createGain();AU.ng.gain.value=0;AU.ns.connect(AU.nf);AU.nf.connect(AU.ng);AU.ng.connect(AU.m);AU.ns.start();
+      auVol();
+    }
+    if(AU.c.state=='suspended')AU.c.resume();
+  }catch(e){}
+}
+function tone(f1,f2,d,type,v,delay){
+  if(!AU.c||cfg.mute)return;
+  const t=AU.c.currentTime+(delay||0),o=AU.c.createOscillator(),g=AU.c.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g);g.connect(AU.m);o.start(t);o.stop(t+d+.02);
+}
+function noise(d,f,q,v,type,delay){
+  if(!AU.c||cfg.mute)return;
+  const t=AU.c.currentTime+(delay||0),s=AU.c.createBufferSource(),fl=AU.c.createBiquadFilter(),g=AU.c.createGain();
+  s.buffer=AU.nb;fl.type=type||'bandpass';fl.frequency.value=f;fl.Q.value=q;
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  s.connect(fl);fl.connect(g);g.connect(AU.m);s.start(t,Math.random()*.5);s.stop(t+d+.02);
+}
+const sndJump=n=>{tone(n==2?380:260,n==2?700:520,.12,'sine',.22)};
+const sndFlip=()=>{noise(.22,1800,.8,.25);tone(300,900,.18,'triangle',.18)};
+let hitT=0;
+function sndHit(dv){const now=performance.now();if(now-hitT<70)return;hitT=now;const v=Math.min(1,dv/900);tone(150,50,.16,'sine',.15+.55*v);noise(.07,2500,1,.08+.25*v,'highpass')}
+const sndGlass=()=>{noise(.5,5000,.5,.5,'highpass');for(let i=0;i<6;i++)tone(2400+Math.random()*3000,1200,.2,'triangle',.08,Math.random()*.12)};
+const sndGoal=()=>{tone(90,40,.9,'sine',.7);noise(.8,400,.6,.4,'lowpass');[523,659,784,1046].forEach((f,i)=>tone(f,f,.5,'triangle',.16,.12+i*.09))};
+const sndClick=()=>{tone(880,600,.05,'square',.05)};
+let cdLast=-1;
+// motor (to segons la velocitat), turbo i compte enrere; es crida a cada frame
+function audioTick(dt){
+  if(!AU.c)return;
+  const t=AU.c.currentTime,c=cars&&cars.find(x=>x.h==0),on=!!c&&!paused&&(state=='play'||state=='countdown'||state=='goal');
+  if(c){const sp=AU.lx!=null?Math.min(900,Math.hypot(c.x-AU.lx,c.y-AU.ly)/Math.max(dt,.001)):0;AU.lx=c.x;AU.ly=c.y;AU.sp=(AU.sp||0)*.8+sp*.2}
+  const v=Math.min(1,(AU.sp||0)/650);
+  AU.o.frequency.setTargetAtTime(52+v*120+(c&&c.boosting?28:0),t,.05);
+  AU.of.frequency.setTargetAtTime(300+v*700,t,.05);
+  AU.og.gain.setTargetAtTime(on?(state=='play'?.06+.10*v:.03):0,t,.08);
+  AU.ng.gain.setTargetAtTime(on&&c&&c.boosting?.16:0,t,.04);
+  AU.nf.frequency.setTargetAtTime(700+v*900,t,.05);
+  if(state=='countdown'){const n=Math.ceil(cd-.2);if(n!==cdLast){cdLast=n;if(n>0)tone(440,440,.16,'square',.1);else tone(880,880,.35,'square',.12)}}else cdLast=-1;
+}
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,unlockAudio,{passive:true}));
+document.addEventListener('click',e=>{const t=e.target;if(t.closest&&t.closest('#ov button,#ov summary,.fd button'))sndClick()},true);
+
+/* ---------- controls tàctils i gamepad ---------- */
+const touchOn=()=>cfg.touch==1||(cfg.touch==0&&matchMedia('(pointer:coarse)').matches);
+document.querySelectorAll('#tc button').forEach(el=>{
+  const k=el.dataset.k;let code=null;
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault();if(el.setPointerCapture)try{el.setPointerCapture(e.pointerId)}catch(_){}
+    if(code)return;code=cfg.keys[0][k];keys[code]=1;el.classList.add('on');unlockAudio();
+  });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>{if(code){keys[code]=0;code=null;el.classList.remove('on')}}));
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+});
+let gpStart=false;
+// gamepad: palanca esquerra/creueta = moure, A o X = salt, RT/RB/B = turbo, Start = pausa
+function pollPad(){
+  const gps=navigator.getGamepads?[...navigator.getGamepads()]:[],g=gps.find(x=>x&&x.connected);
+  if(!g){keys.GP_L=keys.GP_R=keys.GP_J=keys.GP_B=0;return}
+  const ax=g.axes[0]||0,bt=i=>g.buttons[i]&&g.buttons[i].pressed;
+  keys.GP_L=(ax<-.35||bt(14))?1:0;keys.GP_R=(ax>.35||bt(15))?1:0;
+  keys.GP_J=(bt(0)||bt(2))?1:0;keys.GP_B=(bt(7)||bt(5)||bt(1))?1:0;
+  const st=bt(9);if(st&&!gpStart)togglePause();gpStart=st;
+}
+
+/* ---------- entrenament interactiu ---------- */
+let tut=null;
+const K0=()=>cfg.keys[0];
+const kl=a=>touchOn()?({l:'◀',r:'▶',j:'Salt',b:'Turbo'})[a]:kn(K0()[a]);
+const TS=[
+  {t:'Mou-te',x:()=>'Fes servir '+kl('l')+' i '+kl('r')+' per moure el cotxe.',done:()=>tut.mv>250},
+  {t:'Salta',x:()=>'Prem '+kl('j')+' per saltar.',done:()=>tut.ev.jump},
+  {t:'Doble salt',x:()=>'A l’aire, torna a prémer '+kl('j')+' sense cap direcció.',done:()=>tut.ev.dj},
+  {t:'Voltereta',x:()=>'Fes el segon salt mentre prems '+kl('l')+' o '+kl('r')+'.',done:()=>tut.ev.dodge},
+  {t:'Turbo',x:()=>'Mantén '+kl('b')+' per accelerar amb el turbo.',done:()=>tut.bt>.9},
+  {t:'Trenca la paret',x:()=>'Xuta la pilota fort contra la paret de vidre de la dreta.',done:()=>tut.ev.wall,setup:()=>tutBall()},
+  {t:'Marca un gol',x:()=>'Ara la porteria és oberta: marca!',done:()=>tut.ev.goal,setup:()=>tutBall()}
+];
+function tutBall(){const c=cars[0];ball.x=Math.min(W-260,c.x+150);ball.y=G-60;ball.vx=ball.vy=0}
+function startTutorial(){
+  if(net)return;
+  tut={step:0,mv:0,bt:0,ev:{},ok:0};
+  mode=1;size=1;myTeam=0;score=[0,0];timer=9999;overtime=false;curMap=cfg.map;particles=[];pops=[];msg='';got=[0,0,0];qc=[0,0];chatB=[];aiSk=[];
+  C1=ORS[look.c[0]];C2=BLS[look.c[1]];
+  kickoff();cars=[cars[0]];
+  ST=cars.map(c=>({n:c.nm||'Tu',team:0,pts:0,g:0,s:0,p:0}));dirty=true;
+  WL[0].b=WL[1].b=false;setNames();
+  state='play';$('ov').style.display='none';mainOn=false;$('tutskip').style.display='block';
+}
+function tutReset(){
+  const c=cars[0];c.x=W*.25;c.y=G-c.r;c.vx=c.vy=0;c.a=0;c.g=true;c.boost=100;
+  ball.x=W/2;ball.y=140;ball.vx=ball.vy=0;state='play';msg='';
+  const s=tut&&TS[tut.step];if(s&&s.setup)s.setup();
+}
+function tutTick(dt){
+  if(!tut||paused||state=='menu')return;
+  const c=cars[0];
+  if(tut.ok>0){
+    tut.ok-=dt;
+    if(tut.ok<=0){tut.step++;tut.ev={};tut.mv=0;tut.bt=0;if(tut.step>=TS.length){tutFinish(true);return}const s=TS[tut.step];if(s.setup)s.setup()}
+    return;
+  }
+  tut.mv+=Math.abs(c.vx)*dt;if(c.boosting)tut.bt+=dt;
+  if(TS[tut.step].done()){tut.ok=1;pops.push({x:c.x,y:c.y-80,t:1,txt:'Molt bé!',col:'#1fb56b'})}
+}
+function tutFinish(ok){
+  tut=null;$('tutskip').style.display='none';state='menu';
+  if(ok){prof.p.tdone=1;saveProf()}
+  show(ok?'Entrenament completat':'Entrenament saltat',ok?'Ja saps moure’t, saltar, fer voltereta, fer servir el turbo, trencar parets i marcar. Prova una partida!':'Pots tornar-lo a fer quan vulguis des de «Jugar».',[['Jugar una partida',()=>playMenu()],['Menú',menu]]);
+}
+$('tutskip').onclick=()=>tutFinish(false);
+// banner de l'entrenament i ajuda de tecles durant els primers partits
+function drawHints(){
+  if(tut){
+    const s=TS[Math.min(tut.step,TS.length-1)],w=540,x=cv.width/2-w/2,y=96;
+    ctx.save();ctx.fillStyle='rgba(8,11,36,.88)';ctx.beginPath();ctx.roundRect(x,y,w,64,14);ctx.fill();
+    ctx.fillStyle=tut.ok>0?'#1fb56b':C1;ctx.fillRect(x+16,y,w-32,3);
+    ctx.fillStyle='#fff';ctx.font='400 18px '+FD;ctx.fillText('Pas '+(tut.step+1)+'/'+TS.length+': '+s.t,cv.width/2,y+23);
+    ctx.font="600 14px 'Chakra Petch',sans-serif";ctx.fillStyle='#c4c9ee';ctx.fillText(s.x(),cv.width/2,y+46);ctx.restore();
+    return;
+  }
+  if((prof.p.pl||0)>=3||!(state=='countdown'||state=='play')||!cars||!cars.some(c=>c.h==0))return;
+  const K=K0(),txt=touchOn()?'Botons de pantalla: moure, salt (dues vegades = doble salt) i turbo':kn(K.l)+' '+kn(K.r)+' moure   '+kn(K.j)+' salt (2 vegades = doble)   '+kn(K.b)+' turbo   '+kn(K.q)+' xat';
+  ctx.save();ctx.font="700 13px 'Chakra Petch',sans-serif";const w=ctx.measureText(txt).width+34;
+  ctx.fillStyle='rgba(8,11,36,.72)';ctx.beginPath();ctx.roundRect(cv.width/2-w/2,98,w,28,14);ctx.fill();
+  ctx.fillStyle='#e6ecff';ctx.fillText(txt,cv.width/2,112);ctx.restore();
+}
+
+function afterGoal(){if(tut){tutReset();return}if(overtime)end();else kickoff()}
 function record(dt){
   if(!(state=='play'||(state=='goal'&&gt>1.9)))return;
   racc+=dt;
@@ -1094,12 +1307,13 @@ function repOverlay(){
   ctx.textAlign='right';ctx.font="500 14px 'Chakra Petch','Trebuchet MS',sans-serif";ctx.fillStyle='#c4c9ee';ctx.fillText('Esc per saltar',cv.width-20,H-19);
 }
 function frame(t){
-  const dt=Math.min((t-last)/1000||0,.033);last=t;
+  const dt=Math.min((t-last)/1000||0,.033);last=t;pollPad();
   if(net&&net.guest)guestFrame(dt,t);
   else if(paused){}
   else if(state=='replay')replay(dt);
   else if(state!='menu'&&state!='over'){step(dt/2);step(dt/2);record(dt)}
   if(net&&net.host&&net.on)netTick(t);
+  tutTick(dt);audioTick(dt);
   draw();if(state=='replay')repOverlay();hud();
   requestAnimationFrame(frame);
 }
@@ -1107,10 +1321,11 @@ function frame(t){
 /* ---------- dibuix ---------- */
 function hud(){
   $('hud').classList.toggle('off',state=='menu');
+  $('tc').classList.toggle('off',!(touchOn()&&!paused&&$('ov').style.display=='none'&&(state=='countdown'||state=='play'||state=='goal')));
   if(dirty){renderStats();dirty=false}
   wallChips();
   $('s0').textContent=score[0];$('s1').textContent=score[1];
-  $('b0').style.width=cars[0].boost+'%';$('b1').style.width=cars.find(c=>c.team==1).boost+'%';
+  $('b0').style.width=cars[0].boost+'%';$('b1').style.width=(cars.find(c=>c.team==1)||{boost:0}).boost+'%';
   const m=Math.floor(timer/60),s=Math.floor(timer%60);
   $('tm').textContent=overtime?'Pròrroga':m+':'+String(s).padStart(2,'0');
 }
@@ -1258,6 +1473,7 @@ function draw(){
   rings.forEach(r=>{const k=(now-r.t0)/1000;ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=r.c;ctx.globalAlpha=1-k;ctx.lineWidth=10*(1-k)+2;ctx.beginPath();ctx.ellipse(r.x,r.y,40+k*320,30+k*220,0,0,6.283);ctx.stroke();ctx.restore()});
   ctx.restore();
   ctx.textAlign='center';ctx.textBaseline='middle';
+  drawHints();
   if(state=='countdown'){
     const n=Math.ceil(cd-.2),f=(((cd-.2)%1)+1)%1,txt=n>0?String(n):'VA!';
     ctx.save();ctx.translate(cv.width/2,H/2-60);ctx.scale(1+f*.45,1+f*.45);ctx.globalAlpha=.35+.65*(1-f*.6);
@@ -1401,7 +1617,7 @@ function addDrop(t,why){
   if(why)pops.push({x:W/2,y:80,t:2.4,txt:why+': '+TN[t].toUpperCase(),col:TC[t]});
 }
 function prog(ev,n){
-  if(net)return;
+  if(net||tut)return;
   MIS.filter(m=>m.ev==ev).forEach(m=>{
     prof.p[m.id]=(prof.p[m.id]||0)+(n||1);
     if(prof.p[m.id]>=m.n){prof.p[m.id]-=m.n;addDrop(m.r,'MISSIÓ COMPLETADA')}
@@ -1715,77 +1931,71 @@ function capKey(e){
   const b=capture.back;capture=null;saveCfg();b();
   return true;
 }
-function controlsMenu(from,p,f){
-  const K=cfg.keys[p],again=i=>controlsMenu(from,p,i);
-  const bind=(nom,get,set,i)=>[nom+': '+kn(get()),()=>{
-    capture={set:c=>setKey(p,get,set,c),back:()=>again(i)};
-    show('Canviar tecla','Prem la nova tecla per a <b>'+nom+'</b>. Esc per cancel·lar.',[['Cancel·lar',()=>{capture=null;again(i)}]]);
-  }];
-  show('Controls','Canvia les teves tecles. Si repeteixes una tecla, s’intercanvia amb l’altra acció.',[
-    ...ACT.map(([a,nom],i)=>bind(nom,()=>K[a],c=>{K[a]=c},i)),
-    ...K.c.map((c,j)=>bind('Xat '+(j+1),()=>K.c[j],c=>{K.c[j]=c},5+j)),
-    ['Restablir',()=>{cfg.keys[p]=KD()[p];saveCfg();again(0)}],
-    ['Enrere',()=>settingsMenu(from,1)]
-  ]);
-  const o=$('ov'),bs=[...o.querySelectorAll('button')],bk=bs.pop(),grid=document.createElement('div');
-  grid.className='grid';bs.forEach(b=>grid.append(b));o.querySelector('p').after(grid);bk.className='sec';
-  bs[f||0].focus();
-}
-function settingsMenu(from,f){
-  show('Ajustaments','Tria un apartat.',[
-    ['Compte',()=>accMenu(from)],['Controls',()=>controlsMenu(from,0)],['Xat ràpid',()=>chatMenu(from)],['Camps',()=>fieldMenu(from)],['Menú',()=>menuSet(from)],['Partida',()=>sideMenu(from)],
-    ['Enrere',()=>from=='pause'?pauseMenu(''):menu()]
-  ]);
-  const bs=$('ov').querySelectorAll('button');
-  bs[f||0].focus();bs[6].className='sec';
-}
-function accMenu(from){
-  const on=me&&!me.offline;
-  show('Compte',on?'Sessió iniciada com <b>'+esc(me.username)+'</b>. Pots entrar amb el mateix nom i contrasenya des d’altres dispositius.':'Estàs jugant sense compte.',[
-    ...(on?[['Tancar sessió',logout]]:[]),
-    ['Enrere',()=>settingsMenu(from,0)]
-  ]);
-  $('ov').querySelector('button:last-of-type').className='sec';
-}
-function chatMenu(from,f){
-  const again=i=>chatMenu(from,i);
-  show('Xat ràpid','Tria els 4 missatges. Durant la partida, prem la tecla del xat i després 1 a 4 (les tecles es canvien a «Controls»).',[
-    ...cfg.qc.map((m,i)=>[(i+1)+': '+QCM[m],()=>{cfg.qc[i]=(m+1)%QCM.length;saveCfg();again(i)}]),
-    ['Enrere',()=>settingsMenu(from,2)]
-  ]);
-  const bs=$('ov').querySelectorAll('button');
-  bs[f||0].focus();bs[4].className='sec';
-}
-function fieldMenu(from,f){
-  const again=i=>fieldMenu(from,i);
-  show('Camps','Camp de les partides i opcions del camp.',[
-    ['Camp de les partides: '+MAPS[cfg.map].n,()=>{cfg.map=(cfg.map+1)%MAPS.length;saveCfg();again(0)}],
-    ['Parets de vidre: '+(cfg.glass?'Sí':'No'),()=>{cfg.glass=!cfg.glass;saveCfg();again(1)}],
-    ['Enrere',()=>settingsMenu(from,3)]
-  ]);
-  const bs=$('ov').querySelectorAll('button');
-  bs[f||0].focus();bs[2].className='sec';
-}
-function menuSet(from,f){
-  show('Menú','Tria el camp que es veu de fons al menú principal.',[
-    ['Fons del menú: '+MAPS[cfg.menuMap].n,()=>{cfg.menuMap=(cfg.menuMap+1)%MAPS.length;saveCfg();menuSet(from,0)}],
-    ['Enrere',()=>settingsMenu(from,4)]
-  ]);
-  const bs=$('ov').querySelectorAll('button');
-  bs[f||0].focus();bs[1].className='sec';
-}
-function sideMenu(from,f){
-  const SN=['Sempre a la dreta','Sempre a l’esquerra','Segons el color'];
-  show('Partida','El color amb què jugues (blau o taronja) és aleatori a cada partit. Tria on jugues: sempre a la dreta, sempre a l’esquerra, o segons el color (blau a la dreta i taronja a l’esquerra). En partides online, el costat el decideix el creador de la sala.',[
-    ['Costat: '+SN[cfg.side],()=>{cfg.side=(cfg.side+1)%3;saveCfg();sideMenu(from,0)}],
-    ['Enrere',()=>settingsMenu(from,5)]
-  ]);
-  const bs=$('ov').querySelectorAll('button');
-  bs[f||0].focus();bs[1].className='sec';
+function settingsMenu(from,open){
+  show('Configuració','Desplega un apartat per veure’n les opcions.',[['Enrere',()=>from=='pause'?pauseMenu(''):menu()]]);
+  const o=$('ov'),box=document.createElement('div'),K=cfg.keys[0];
+  box.style.cssText='width:100%;display:flex;flex-direction:column;gap:8px';
+  const sec=(id,title,fill)=>{
+    const d=document.createElement('details');d.className='acc';d.dataset.id=id;if(open==id)d.open=true;
+    d.innerHTML='<summary>'+title+'</summary><div class="accb"></div>';
+    fill(d.querySelector('.accb'));
+    d.addEventListener('toggle',()=>{if(d.open)box.querySelectorAll('details').forEach(x=>{if(x!==d)x.open=false})});
+    box.append(d);
+  };
+  const sel=(label,opts,val,fn)=>{
+    const r=document.createElement('div');r.className='row2';
+    r.innerHTML='<label>'+label+'</label><select>'+opts.map((t,k)=>'<option value="'+k+'"'+(k==val?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>';
+    r.querySelector('select').onchange=e=>fn(+e.target.value);
+    return r;
+  };
+  sec('compte','Compte',b=>{
+    const on=me&&!me.offline;
+    b.innerHTML='<div class="accn">'+(on?'Sessió iniciada com <b>'+esc(me.username)+'</b>. Pots entrar amb el mateix nom i contrasenya des d’altres dispositius.':'Estàs jugant sense compte.')+'</div>';
+    if(on){const t=document.createElement('button');t.textContent='Tancar sessió';t.onclick=logout;b.append(t)}
+  });
+  sec('controls','Controls',b=>{
+    const g=document.createElement('div');g.className='grid';
+    const bind=(nom,get,set)=>{
+      const t=document.createElement('button');t.textContent=nom+': '+kn(get());
+      t.onclick=()=>{
+        capture={set:c=>setKey(0,get,set,c),back:()=>settingsMenu(from,'controls')};
+        t.textContent='Prem una tecla… (Esc cancel·la)';
+      };
+      g.append(t);
+    };
+    ACT.forEach(([a,nom])=>bind(nom,()=>K[a],c=>{K[a]=c}));
+    K.c.forEach((c,j)=>bind('Xat '+(j+1),()=>K.c[j],x=>{K.c[j]=x}));
+    const rs=document.createElement('button');rs.textContent='Restablir';rs.onclick=()=>{cfg.keys[0]=KD()[0];saveCfg();settingsMenu(from,'controls')};g.append(rs);
+    b.append(g);
+    b.append(sel('Controls tàctils',['Automàtic','Sempre visibles','Amagats'],cfg.touch,v=>{cfg.touch=v;saveCfg()}));
+  });
+  sec('xat','Xat ràpid',b=>{
+    const n=document.createElement('div');n.className='accn';n.textContent='Tria els 4 missatges que podràs enviar durant la partida.';b.append(n);
+    cfg.qc.forEach((m,i)=>b.append(sel(String(i+1),QCM,m,v=>{cfg.qc[i]=v;saveCfg()})));
+  });
+  sec('so','So',b=>{
+    const r=document.createElement('div');r.className='row2';
+    r.innerHTML='<label style="min-width:56px">Volum</label><input type="range" min="0" max="100" value="'+cfg.vol+'" style="flex:1" aria-label="Volum"><span class="vv" style="min-width:30px;text-align:right">'+cfg.vol+'</span>';
+    r.querySelector('input').oninput=e=>{cfg.vol=+e.target.value;r.querySelector('.vv').textContent=cfg.vol;auVol();saveCfg()};
+    b.append(r);
+    const m=document.createElement('label');m.className='row2';m.style.cursor='pointer';
+    m.innerHTML='<input type="checkbox"'+(cfg.mute?' checked':'')+'> Silenci';
+    m.querySelector('input').onchange=e=>{cfg.mute=e.target.checked;auVol();saveCfg();if(!cfg.mute)sndClick()};
+    b.append(m);
+  });
+  sec('menu','Menú',b=>{
+    b.append(sel('Fons',MAPS.map(m=>m.n),cfg.menuMap,v=>{cfg.menuMap=v;saveCfg()}));
+  });
+  sec('partida','Partida',b=>{
+    const n=document.createElement('div');n.className='accn';n.textContent='El color amb què jugues (blau o taronja) és aleatori a cada partit. En partides online, el costat el decideix el creador de la sala.';b.append(n);
+    b.append(sel('Costat',['Sempre a la dreta','Sempre a l’esquerra','Segons el color (blau dreta, taronja esquerra)'],cfg.side,v=>{cfg.side=v;saveCfg()}));
+  });
+  o.querySelector('p').after(box);
+  const bk=o.querySelector('.card>button');if(bk)bk.className='sec';
 }
 function menu(){
   state='menu';applyCols();
-  const o=$('ov'),items=[['Jugar',()=>playMenu()],['Garatge',()=>garageMenu()],['Missions'+(nd()?' ('+nd()+')':''),misMenu],['Intercanvi',()=>tradeMenu('')],['Partit privat',()=>onlineMenu()],['Ajustaments',()=>settingsMenu('menu')]];
+  const o=$('ov'),items=[['Jugar',()=>playMenu()],['Garatge',()=>garageMenu()],['Missions'+(nd()?' ('+nd()+')':''),misMenu],['Intercanvi',()=>tradeMenu('')],['Partit privat',()=>onlineMenu()],['Configuració',()=>settingsMenu('menu')]];
   o.className='main';mainOn=true;
   o.innerHTML='<div class="mm-l"><div class="logo"><b>Gol</b><span>Turbo</span></div>'+items.map((b,i)=>'<button data-i="'+i+'"><span>'+b[0]+'</span><em>›</em></button>').join('')+'</div><div id="fr"></div>';
   o.style.display='flex';
@@ -1794,7 +2004,8 @@ function menu(){
 }
 function playMenu(note){
   const g=groupFull(),no=()=>playMenu('Massa membres al grup');
-  show('Jugar','Marca més gols que el rival abans que s’acabi el temps. Salta, fes doble salt i vola amb el turbo, que es recarrega quan toques el terra. A l’aire, A i D giren el cotxe. Segon salt amb una direcció premuda: esquiva amb voltereta. Cada gol té repetició. Gols, xuts a porteria i parades donen punts (prem P per pausar i veure el marcador). Les porteries tenen una paret de vidre: trenca-la amb un xut fort abans de marcar.<br>Controls: '+ctl(0)+(note?'<br><b style="color:#ff6b6b">'+note+'</b>':''),[
+  show('Jugar','Marca més gols que el rival abans que s’acabi el temps, trenca la paret de vidre i guanya drops.'+(note?'<br><b style="color:#ff6b6b">'+note+'</b>':''),[
+    [prof.p.tdone?'Entrenament (1 min)':'Entrenament (1 min, recomanat)',()=>startTutorial()],
     ['1 contra 1 amb la IA',g?no:()=>matchMenu(1,1)],
     ['2 contra 2: tu + IA',g?no:()=>matchMenu(1,2)],
     ['Buscar rival: 1 contra 1',g?no:()=>findMenu(1)],
@@ -1802,7 +2013,7 @@ function playMenu(note){
     ['Enrere',menu]
   ]);
   const bs=$('ov').querySelectorAll('button');
-  if(g)for(let i=0;i<3;i++)bs[i].classList.add('dis');
+  if(g)for(let i=1;i<=3;i++)bs[i].classList.add('dis');
   bs[bs.length-1].className='sec';
 }
 score=[0,0];timer=cfg.dur;kickoff();state='menu';
